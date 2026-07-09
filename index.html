@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ניתוח מניה</title>
+
+<!-- Tailwind CSS דרך CDN, כמבוקש -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/3.4.1/tailwind.min.css"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- גופנים: גופן תצוגה מודגש לכותרות, וגופן מונוספייס לנתונים מספריים (טיקר, תאריכים, תוצאות) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg:#0B0F14;
+    --surface:#121821;
+    --surface-2:#1A222D;
+    --line:#232D3A;
+    --text:#E8ECEF;
+    --muted:#6B7785;
+    --accent:#12C29A;
+    --accent-dim:#0E9478;
+    --danger:#FF5C6C;
+  }
+  *{box-sizing:border-box;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'IBM Plex Mono', monospace;
+    min-height:100vh;
+  }
+  .font-display{ font-family:'Space Grotesk', sans-serif; }
+
+  /* פס טיקר נע בראש העמוד - אלמנט החתימה של העיצוב */
+  .ticker-track{
+    display:flex;
+    white-space:nowrap;
+    animation: scroll-ticker 28s linear infinite;
+  }
+  @keyframes scroll-ticker{
+    0%{ transform: translateX(0); }
+    100%{ transform: translateX(-50%); }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .ticker-track{ animation:none; }
+  }
+
+  .field-label{
+    color:var(--muted);
+    font-size:.72rem;
+    letter-spacing:.06em;
+  }
+  input[type="text"], input[type="date"]{
+    background:var(--surface-2);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:'IBM Plex Mono', monospace;
+  }
+  input:focus{
+    outline:2px solid var(--accent);
+    outline-offset:1px;
+    border-color:var(--accent);
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator{
+    filter:invert(0.7);
+  }
+
+  .btn-calc{
+    background:var(--accent);
+    color:#04140F;
+    transition:background .15s ease, transform .1s ease;
+  }
+  .btn-calc:hover{ background:var(--accent-dim); }
+  .btn-calc:active{ transform:scale(0.99); }
+  .btn-calc:disabled{ opacity:.6; cursor:not-allowed; }
+  .btn-calc:focus-visible{ outline:2px solid #fff; outline-offset:2px; }
+
+  .result-row{
+    border-bottom:1px solid var(--line);
+  }
+  .result-row:last-child{ border-bottom:none; }
+
+  .pulse-dot{
+    animation:pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%,100%{ opacity:.35; }
+    50%{ opacity:1; }
+  }
+</style>
+</head>
+
+<body class="flex flex-col items-center">
+
+  <!-- פס עליון דקורטיבי בסגנון "רצועת טיקר" של שוק ההון -->
+  <div class="w-full overflow-hidden border-b border-[var(--line)] bg-[var(--surface)] py-2" aria-hidden="true">
+    <div class="ticker-track text-xs text-[var(--muted)] gap-10 px-4">
+      <span>AAPL 227.14 ▲0.62%</span><span>MSFT 441.90 ▲0.21%</span><span>NVDA 128.77 ▼0.14%</span>
+      <span>TSLA 244.30 ▲1.05%</span><span>GOOGL 176.02 ▼0.08%</span><span>AMZN 198.55 ▲0.33%</span>
+      <span>AAPL 227.14 ▲0.62%</span><span>MSFT 441.90 ▲0.21%</span><span>NVDA 128.77 ▼0.14%</span>
+      <span>TSLA 244.30 ▲1.05%</span><span>GOOGL 176.02 ▼0.08%</span><span>AMZN 198.55 ▲0.33%</span>
+    </div>
+  </div>
+
+  <main class="w-full max-w-md px-5 py-10">
+
+    <header class="mb-8 text-center">
+      <h1 class="font-display font-bold text-3xl tracking-tight">ניתוח מניה</h1>
+      <p class="text-[var(--muted)] text-sm mt-2">הזינו סימול מניה וטווח תאריכים לקבלת ניתוח</p>
+    </header>
+
+    <!-- 
+      טופס הקלט: שדה טיקר, שדה תאריך התחלה, שדה תאריך סיום.
+      השדות אינם בתוך <form> רגיל כדי לשלוט באופן מלא במניעת רענון הדף (preventDefault).
+    -->
+    <section class="bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-6 space-y-5">
+
+      <div>
+        <label for="ticker" class="field-label block mb-1.5">סימול מניה (Ticker)</label>
+        <input type="text" id="ticker" placeholder="לדוגמה: AAPL"
+               class="w-full rounded-lg px-3.5 py-2.5 text-sm uppercase tracking-wider" autocomplete="off">
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="start-date" class="field-label block mb-1.5">תאריך התחלה</label>
+          <input type="date" id="start-date" class="w-full rounded-lg px-3 py-2.5 text-sm">
+        </div>
+        <div>
+          <label for="end-date" class="field-label block mb-1.5">תאריך סיום</label>
+          <input type="date" id="end-date" class="w-full rounded-lg px-3 py-2.5 text-sm">
+        </div>
+      </div>
+
+      <button id="calc-btn" class="btn-calc w-full rounded-lg py-3 font-display font-bold text-sm mt-2">
+        חשב
+      </button>
+
+      <!-- אזור הודעת סטטוס - "מעבד נתונים..." בזמן הבקשה -->
+      <p id="status-msg" class="text-sm text-center hidden"></p>
+    </section>
+
+    <!-- אזור תוצאות - יוצג רק לאחר קבלת תשובה מהשרת -->
+    <section id="results" class="mt-5 bg-[var(--surface)] border border-[var(--line)] rounded-2xl p-6 hidden">
+      <h2 class="field-label mb-3">תוצאות</h2>
+      <div id="results-body" class="text-sm"></div>
+    </section>
+
+  </main>
+
+<script>
+/*
+  === כללי ===
+  קוד זה מטפל בלחיצה על כפתור "חשב", שולח בקשת POST עם JSON
+  אל כתובת Web App חיצונית (Google Apps Script / שרת אחר), ומציג את
+  התוצאה שמתקבלת (JSON) בעמוד. יש להחליף את 'YOUR_WEB_APP_URL'
+  בכתובת האמיתית של ה-Web App שלכם.
+*/
+
+// כתובת ה-Web App אליה נשלחת הבקשה - יש להחליף בכתובת האמיתית
+const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxo5CgMzyyPVhBj8BrJMEkENpSzxhBPTm8yGkPt4mjDSFLJIAdSfJ3XNB04jAuh80pE/exec';
+
+// שליפת האלמנטים מה-DOM
+const tickerInput   = document.getElementById('ticker');
+const startDateInput = document.getElementById('start-date');
+const endDateInput  = document.getElementById('end-date');
+const calcBtn       = document.getElementById('calc-btn');
+const statusMsg     = document.getElementById('status-msg');
+const resultsSection = document.getElementById('results');
+const resultsBody   = document.getElementById('results-body');
+
+// פונקציית עזר להצגת הודעת סטטוס (מעבד / שגיאה / הצלחה)
+function showStatus(text, type = 'info') {
+  statusMsg.textContent = text;
+  statusMsg.classList.remove('hidden', 'text-[var(--muted)]', 'text-[var(--danger)]', 'text-[var(--accent)]');
+  if (type === 'error') {
+    statusMsg.classList.add('text-[var(--danger)]');
+  } else if (type === 'success') {
+    statusMsg.classList.add('text-[var(--accent)]');
+  } else {
+    statusMsg.classList.add('text-[var(--muted)]');
+  }
+}
+
+// פונקציה שמנקה/מסתירה את הודעת הסטטוס
+function clearStatus() {
+  statusMsg.classList.add('hidden');
+  statusMsg.textContent = '';
+}
+
+// פונקציה שמציגה את תוצאות ה-JSON שהתקבלו מהשרת בצורה מסודרת (ליבת ה-UI של התוצאות)
+function renderResults(data) {
+  resultsBody.innerHTML = '';
+
+  // אם השרת החזיר אובייקט - מציגים כל שדה כשורה נפרדת בסגנון "ליברת נתונים"
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    Object.entries(data).forEach(([key, value]) => {
+      const row = document.createElement('div');
+      row.className = 'result-row flex justify-between py-2';
+      row.innerHTML = `
+        <span class="text-[var(--muted)]">${key}</span>
+        <span class="font-medium">${value}</span>
+      `;
+      resultsBody.appendChild(row);
+    });
+  } else {
+    // אחרת מציגים את הנתונים כטקסט גולמי
+    resultsBody.textContent = JSON.stringify(data, null, 2);
+  }
+
+  resultsSection.classList.remove('hidden');
+}
+
+// פונקציית הליבה: מטפלת בלחיצה על "חשב", שולחת את הבקשה, ומטפלת בתשובה או בשגיאה
+async function handleCalculate(event) {
+  event.preventDefault(); // מונע רענון/ניווט דף במקרה שהכפתור בתוך טופס
+
+  const ticker = tickerInput.value.trim().toUpperCase();
+  const startDate = startDateInput.value;
+  const endDate = endDateInput.value;
+
+  // ולידציה בסיסית לפני שליחה
+  if (!ticker || !startDate || !endDate) {
+    showStatus('נא למלא סימול מניה ושני תאריכים.', 'error');
+    return;
+  }
+  if (startDate > endDate) {
+    showStatus('תאריך ההתחלה חייב להיות לפני תאריך הסיום.', 'error');
+    return;
+  }
+
+  // נעילת הכפתור והצגת הודעת "מעבד נתונים..." בזמן הבקשה
+  calcBtn.disabled = true;
+  resultsSection.classList.add('hidden');
+  showStatus('מעבד נתונים...', 'info');
+
+  try {
+    // שליחת בקשת POST עם JSON הכולל את פרטי הבקשה של המשתמש
+    const response = await fetch(WEB_APP_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticker, startDate, endDate })
+    });
+
+    if (!response.ok) {
+      throw new Error(`השרת החזיר שגיאה (סטטוס ${response.status})`);
+    }
+
+    // פענוח תשובת ה-JSON שהתקבלה מהשרת
+    const data = await response.json();
+
+    clearStatus();
+    renderResults(data);
+
+  } catch (error) {
+    // טיפול במקרה של כשל בבקשה (רשת, שרת, או פענוח)
+    console.error('שגיאה בבקשת הניתוח:', error);
+    showStatus(`אירעה שגיאה: ${error.message}`, 'error');
+  } finally {
+    calcBtn.disabled = false;
+  }
+}
+
+// חיבור הפונקציה ללחיצה על הכפתור
+calcBtn.addEventListener('click', handleCalculate);
+</script>
+
+</body>
+</html>
